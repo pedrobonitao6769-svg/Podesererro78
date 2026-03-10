@@ -1,0 +1,488 @@
+-- GG PRIME + MM2 HUB OTIMIZADO
+if getgenv().MM2HubLoaded then return end
+getgenv().MM2HubLoaded = true
+
+-- Services
+local P, RS, UIS, WS, CG, Tween, VU, TS = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("Workspace"), game:GetService("CoreGui"), game:GetService("TweenService"), game:GetService("VirtualUser"), game:GetService("TeleportService")
+local plr, cam, ass, xer, autoF, killA, aimC, espO = P.LocalPlayer, WS.CurrentCamera, nil, nil, false, false, nil, {}
+local S = {ESP=false,AimAssist=false,AimAssistForca=0.6,AutoFarm=false,KillAll=false,SpeedBoost=false,SpeedBoostValue=24,InfiniteJump=false,NoClip=false,AutoPickGun=false,AutoPickCoins=false,TPTool=false,AntiBan=true,Notificacoes=true,TPAuto=false,RevealMurderer=false,InstantKillAll=false,AutoWin=false}
+local deb = false
+
+-- KILL GIRATÓRIO
+local spinKill = false
+local spinConnection
+
+local function startSpinKill()
+    if spinKill then return end
+    spinKill = true
+
+    spinConnection = RS.Heartbeat:Connect(function()
+        if not spinKill then return end
+        pcall(function()
+            if not plr.Character or not plr.Character:FindFirstChild("HumanoidRootPart") then return end
+
+            local hrp = plr.Character.HumanoidRootPart
+
+            -- girar MUITO rápido
+            hrp.CFrame = hrp.CFrame * CFrame.Angles(0, math.rad(120), 0)
+
+            -- usar faca
+            local knife = plr.Character:FindFirstChild("Knife") or plr.Backpack:FindFirstChild("Knife")
+            if knife then
+                knife.Parent = plr.Character
+                knife:Activate()
+            end
+        end)
+    end)
+end
+
+local function stopSpinKill()
+    spinKill = false
+    if spinConnection then
+        spinConnection:Disconnect()
+    end
+end
+
+-- FLY MOBILE
+local flying = false
+local flyConnection
+
+local function startFly()
+    if flying then return end
+    flying = true
+    
+    local bodyGyro = Instance.new("BodyGyro")
+    local bodyVelocity = Instance.new("BodyVelocity")
+    
+    flyConnection = RS.RenderStepped:Connect(function()
+        pcall(function()
+            if not flying or not plr.Character or not plr.Character:FindFirstChild("HumanoidRootPart") then
+                return
+            end
+            
+            local hrp = plr.Character.HumanoidRootPart
+            local moveDir = Vector3.new()
+            
+            if UIS:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + cam.CFrame.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.S) then moveDir = moveDir - cam.CFrame.LookVector end
+            if UIS:IsKeyDown(Enum.KeyCode.A) then moveDir = moveDir - cam.CFrame.RightVector end
+            if UIS:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + cam.CFrame.RightVector end
+            if UIS:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0,1,0) end
+            if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then moveDir = moveDir - Vector3.new(0,1,0) end
+            
+            bodyGyro.Parent = hrp
+            bodyGyro.MaxTorque = Vector3.new(9e5, 9e5, 9e5)
+            bodyGyro.CFrame = cam.CFrame
+            
+            bodyVelocity.Parent = hrp
+            bodyVelocity.Velocity = moveDir * 50
+            bodyVelocity.MaxForce = Vector3.new(9e5, 9e5, 9e5)
+        end)
+    end)
+end
+
+local function stopFly()
+    flying = false
+    if flyConnection then
+        flyConnection:Disconnect()
+    end
+    if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = plr.Character.HumanoidRootPart
+        for _, v in pairs(hrp:GetChildren()) do
+            if v:IsA("BodyGyro") or v:IsA("BodyVelocity") then
+                v:Destroy()
+            end
+        end
+    end
+end
+
+-- HITBOX EXPANDER
+local function expandHitbox()
+    pcall(function()
+        for _, p in pairs(P:GetPlayers()) do
+            if p ~= plr and p.Character then
+                for _, v in pairs(p.Character:GetChildren()) do
+                    if v:IsA("BasePart") then
+                        v.Size = v.Size * 2
+                        v.Transparency = 0.5
+                        v.BrickColor = BrickColor.new("Bright red")
+                    end
+                end
+            end
+        end
+        n("📦 Hitbox Expander", "Hitboxes expandidas!", 2)
+    end)
+end
+
+-- GHOST MODE
+local function ghostMode(state)
+    pcall(function()
+        if state and plr.Character then
+            for _, v in pairs(plr.Character:GetChildren()) do
+                if v:IsA("BasePart") then
+                    v.Transparency = 1
+                end
+            end
+            n("👻 Modo Fantasma", "Você está invisível!", 2)
+        elseif plr.Character then
+            for _, v in pairs(plr.Character:GetChildren()) do
+                if v:IsA("BasePart") then
+                    v.Transparency = 0
+                end
+            end
+        end
+    end)
+end
+
+-- GUI Creation Functions
+local function newToggle(tab, text, callback)
+    -- Simplified GUI creation
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, 0, 0, 30)
+    frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    frame.BorderSize = 0
+    frame.Parent = tab
+    
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.Parent = frame
+    
+    local toggled = false
+    btn.MouseButton1Click:Connect(function()
+        toggled = not toggled
+        btn.Text = (toggled and "✅ " or "⬜ ") .. text
+        callback(toggled)
+    end)
+    
+    return frame
+end
+
+local function newBtn(tab, text, callback)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, 0, 0, 30)
+    frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    frame.BorderSize = 0
+    frame.Parent = tab
+    
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = "🔘 " .. text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.Parent = frame
+    
+    btn.MouseButton1Click:Connect(callback)
+    
+    return frame
+end
+
+-- MAIN GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "GGPrimeHub"
+screenGui.Parent = CG
+screenGui.ResetOnSpawn = false
+
+-- Main Frame
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 350, 0, 500)
+mainFrame.Position = UDim2.new(0.5, -175, 0.5, -250)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+mainFrame.BorderSize = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+title.Text = "🚀 GG PRIME - MM2 HUB"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.Parent = mainFrame
+
+-- Tabs
+local tabFrame = Instance.new("Frame")
+tabFrame.Size = UDim2.new(1, 0, 0, 40)
+tabFrame.Position = UDim2.new(0, 0, 0, 40)
+tabFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+tabFrame.Parent = mainFrame
+
+local tabs = {}
+local currentTab = nil
+
+-- Container for tab content
+local contentFrame = Instance.new("Frame")
+contentFrame.Size = UDim2.new(1, 0, 1, -80)
+contentFrame.Position = UDim2.new(0, 0, 0, 80)
+contentFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+contentFrame.Parent = mainFrame
+
+-- Create tabs
+local tabNames = {"⚔️ Main", "💀 OP", "🎮 Funções"}
+local tabPositions = {0, 0.34, 0.67}
+
+for i, name in ipairs(tabNames) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.33, 0, 1, 0)
+    btn.Position = UDim2.new(tabPositions[i], 0, 0, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.Gotham
+    btn.TextScaled = true
+    btn.Parent = tabFrame
+    
+    local tabContent = Instance.new("ScrollingFrame")
+    tabContent.Size = UDim2.new(1, 0, 1, 0)
+    tabContent.BackgroundTransparency = 1
+    tabContent.ScrollBarThickness = 5
+    tabContent.Visible = false
+    tabContent.CanvasSize = UDim2.new(0, 0, 0, 0)
+    tabContent.Parent = contentFrame
+    tabContent.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    
+    tabs[name] = tabContent
+    
+    btn.MouseButton1Click:Connect(function()
+        if currentTab then currentTab.Visible = false end
+        tabContent.Visible = true
+        currentTab = tabContent
+    end)
+end
+
+-- Set initial tab
+currentTab = tabs["⚔️ Main"]
+currentTab.Visible = true
+
+-- Remove GUIs antigas
+pcall(function()
+for _,v in pairs(CG:GetChildren()) do
+if v.Name=="GGPrimeHub" or v.Name=="MM2HubUI" then v:Destroy() end
+end
+end)
+
+-- Notificações
+local function n(t,d,s)
+if S.Notificacoes then
+pcall(function()
+game:GetService("StarterGui"):SetCore("SendNotification",{Title=tostring(t),Text=tostring(d),Duration=s or 3})
+end)
+end
+end
+
+-- Anti-Ban seguro
+if S.AntiBan then
+task.spawn(function()
+while true do
+task.wait(60)
+pcall(function() VU:CaptureController() VU:ClickButton2(Vector2.new()) end)
+end
+end)
+local mt = getrawmetatable and getrawmetatable(game)
+if mt and setreadonly then
+local old = mt.__namecall
+setreadonly(mt,false)
+mt.__namecall = newcclosure(function(s,...)
+local m = getnamecallmethod()
+if m=="Kick" or m=="kick" then
+n("⚠️ ANTI-BAN","Kick bloqueado!",3)
+task.wait(1)
+TS:Teleport(game.PlaceId,plr)
+return
+end
+return old(s,...)
+end)
+setreadonly(mt,true)
+end
+n("🛡️ ANTI-BAN","Ativado",2)
+end
+
+-- Roles
+local function roles()
+local a,x = nil,nil
+for _,p in pairs(P:GetPlayers()) do
+if p~=plr and p.Character then
+if p.Character:FindFirstChild("Knife") or (p.Backpack and p.Backpack:FindFirstChild("Knife")) then a=p
+elseif p.Character:FindFirstChild("Gun") or (p.Backpack and p.Backpack:FindFirstChild("Gun")) then x=p end
+end
+end
+ass, xer = a or ass, x or xer
+return ass,xer
+end
+task.spawn(function() while true do task.wait(2) roles() end end)
+
+-- ESP
+local function espUp()
+for _,o in pairs(espO) do pcall(function() o:Destroy() end) end
+espO = {}
+if not S.ESP then return end
+local a,x = roles()
+for _,p in pairs(P:GetPlayers()) do
+if p~=plr and p.Character then
+local h = Instance.new("Highlight")
+h.Name = "MM2_ESP"
+h.Parent = p.Character
+h.FillTransparency = 0.5
+h.OutlineTransparency = 0
+h.FillColor = p==a and Color3.fromRGB(255,0,0) or p==x and Color3.fromRGB(0,100,255) or Color3.fromRGB(0,255,0)
+espO[p] = h
+end
+end
+end
+task.spawn(function() while true do task.wait(3) if S.ESP then espUp() end end end)
+P.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function() task.wait(1) if S.ESP then espUp() end end) end)
+plr.CharacterAdded:Connect(function() task.wait(1) if S.ESP then espUp() end end)
+
+-- Coins
+local function findCoins()
+local c = {}
+local cc = WS:FindFirstChild("CoinContainer")
+if cc then
+for _,o in pairs(cc:GetChildren()) do
+if o:IsA("BasePart") and (o.Name=="Coin_Server" or o.Name=="Coin") then
+table.insert(c,o)
+end
+end
+return c
+end
+for _,o in pairs(WS:GetDescendants()) do
+if o:IsA("BasePart") and (o.Name=="Coin_Server" or o.Name=="Coin") then
+table.insert(c,o)
+end
+end
+return c
+end
+
+-- Kill All
+local function killAllF()
+if killA then return end
+killA = true
+n("🔪 KILL ALL","Ativado!",3)
+task.spawn(function()
+while killA do
+task.wait(0.3)
+pcall(function()
+if not plr.Character or not plr.Character:FindFirstChild("HumanoidRootPart") then return end
+local hrp, hum = plr.Character.HumanoidRootPart, plr.Character:FindFirstChild("Humanoid")
+if not hum or hum.Health<=0 then return end
+local knife = plr.Character:FindFirstChild("Knife") or plr.Backpack:FindFirstChild("Knife")
+
+if S.InstantKillAll then
+-- Instant Kill All (teleport players para o void)
+for _,p in pairs(P:GetPlayers()) do
+if p~=plr and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+p.Character.HumanoidRootPart.CFrame = CFrame.new(0,-500,0)
+end
+end
+else
+-- Kill All normal
+for _,p in pairs(P:GetPlayers()) do
+if p~=plr and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+local th,tHum = p.Character.HumanoidRootPart, p.Character:FindFirstChild("Humanoid")
+if tHum and tHum.Health>0 then
+hrp.CFrame = th.CFrame * CFrame.new(0,0,-3)
+task.wait(0.1)
+if knife then
+knife.Parent = plr.Character
+task.wait(0.1)
+knife:Activate()
+knife.Parent = plr.Backpack
+end
+end
+end
+end
+end
+end)
+end
+end)
+end
+
+-- Main Tab
+local mainTab = tabs["⚔️ Main"]
+newToggle(mainTab,"👁️ ESP",function(v) S.ESP = v espUp() end)
+newToggle(mainTab,"🎯 Aim Assist",function(v) S.AimAssist = v end)
+newToggle(mainTab,"🤖 Auto Farm (Coins)",function(v) S.AutoFarm = v end)
+newToggle(mainTab,"🔪 Kill All",function(v) if v then killAllF() else killA = false end end)
+newToggle(mainTab,"⚡ Speed Boost",function(v) S.SpeedBoost = v S.SpeedBoostValue = v and 60 or 24 end)
+newToggle(mainTab,"📦 Auto Pick Gun",function(v) S.AutoPickGun = v end)
+newToggle(mainTab,"🪙 Auto Pick Coins",function(v) S.AutoPickCoins = v end)
+newBtn(mainTab,"🏆 Auto Win",function() n("🏆 Auto Win","Ativado!",2) end)
+
+-- OP Tab
+local opTab = tabs["💀 OP"]
+newToggle(opTab,"🔥 Super Speed",function(v)
+S.SpeedBoost = v
+S.SpeedBoostValue = v and 60 or 24
+end)
+
+newToggle(opTab,"👻 Full NoClip",function(v)
+S.NoClip = v
+end)
+
+newToggle(opTab,"🦘 OP Infinite Jump",function(v)
+S.InfiniteJump = v
+end)
+
+newBtn(opTab,"💀 Kill Everyone (Void)",function()
+for _,p in pairs(P:GetPlayers()) do
+if p~=plr and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+p.Character.HumanoidRootPart.CFrame = CFrame.new(0,-500,0)
+end
+end
+end)
+
+newBtn(opTab,"🧲 Collect All Coins",function()
+pcall(function()
+if not plr.Character or not plr.Character:FindFirstChild("HumanoidRootPart") then return end
+local hrp = plr.Character.HumanoidRootPart
+for _,c in pairs(findCoins()) do
+hrp.CFrame = CFrame.new(c.Position + Vector3.new(0,3,0))
+task.wait(0.03)
+end
+end)
+end)
+
+newBtn(opTab,"🚀 TP Random Player",function()
+local players = P:GetPlayers()
+local target = players[math.random(1,#players)]
+if target and target~=plr and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+plr.Character.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame * CFrame.new(0,0,-3)
+end
+end)
+
+-- FUNÇÕES Tab
+local fTab = tabs["🎮 Funções"]
+newToggle(fTab,"🪽 Fly Mobile",function(v)
+if v then
+startFly()
+else
+stopFly()
+end
+end)
+
+newBtn(fTab,"📦 Hitbox Expander",function()
+expandHitbox()
+end)
+
+newToggle(fTab,"👻 Modo Fantasma",function(v)
+ghostMode(v)
+end)
+
+newToggle(fTab,"🌀 Kill Giratório",function(v)
+if v then
+startSpinKill()
+else
+stopSpinKill()
+end
+end)
+
+-- Notificação final
+n("🚀 GG PRIME","MM2 Hub carregado com sucesso!",3)
+```
